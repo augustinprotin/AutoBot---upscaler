@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="fr">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>AutoBot — Upscaler d'images</title>
+		<link rel="stylesheet" href="style.css" />
+	</head>
+	<body>
+		<header class="topbar">
+			<div class="brand">
+				<span class="brand-name">AutoBot Upscaler</span>
+				<span class="brand-sub">Amélioration de résolution d'image</span>
+			</div>
+			<span class="status-pill" id="backendStatus" title="Mode simulation actif (backend Python non connecté)"> Mode démo </span>
+		</header>
+
+		<main class="workspace">
+			<!-- PANNEAU GAUCHE : ENTRÉE -->
+			<section class="panel" aria-label="Image source">
+				<div class="panel-header">
+					<h2>Image d'origine</h2>
+					<div class="panel-meta" id="inputMeta"></div>
+				</div>
+
+				<div class="panel-body">
+					<div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Importer une image">
+						<input type="file" id="fileInput" accept="image/png, image/jpeg, image/webp" hidden />
+						<div class="dropzone-content" id="dropzonePlaceholder">
+							<svg class="icon-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+								<polyline points="17 8 12 3 7 8" />
+								<line x1="12" y1="3" x2="12" y2="15" />
+							</svg>
+							<p class="dropzone-title">Glissez-déposez une image ici</p>
+							<p class="dropzone-hint">ou cliquez pour parcourir vos fichiers</p>
+							<span class="dropzone-formats">PNG, JPG, WebP</span>
+						</div>
+
+						<div class="preview-wrapper hidden" id="inputPreviewWrapper">
+							<img id="inputPreview" alt="Aperçu de l'image d'origine" />
+						</div>
+					</div>
+				</div>
+
+				<div class="panel-footer">
+					<button type="button" class="btn-secondary hidden" id="replaceBtn">Changer d'image</button>
+					<button type="button" class="btn-ghost hidden" id="clearBtn">Effacer</button>
+				</div>
+			</section>
+
+			<!-- COLONNE CENTRALE : CONTRÔLES -->
+			<div class="center-controls">
+				<div class="control-group">
+					<label class="control-label" for="modelSelect">Approche</label>
+					<select id="modelSelect" class="select-input">
+						<option value="tartiflette5" selected>Tartiflette 5</option>
+						<option value="realesrgan">Real-ESRGAN</option>
+						<option value="swinir">SwinIR</option>
+						<option value="bicubic">Bicubic</option>
+					</select>
+				</div>
+
+				<div class="control-group" role="group" aria-label="Facteur d'agrandissement">
+					<span class="control-label">Échelle</span>
+					<div class="segmented">
+						<button type="button" class="seg-btn active" data-scale="2">×2</button>
+						<button type="button" class="seg-btn" data-scale="4">×4</button>
+					</div>
+				</div>
+
+				<button type="button" class="btn-primary" id="convertBtn" disabled>
+					<span class="btn-label">Convertir</span>
+					<svg class="icon-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<line x1="5" y1="12" x2="19" y2="12" />
+						<polyline points="12 5 19 12 12 19" />
+					</svg>
+				</button>
+			</div>
+
+			<!-- PANNEAU DROIT : RÉSULTAT -->
+			<section class="panel" aria-label="Image résultat">
+				<div class="panel-header">
+					<h2>Résultat</h2>
+					<div class="panel-meta" id="outputMeta"></div>
+				</div>
+
+				<div class="panel-body">
+					<div class="output-stage" id="outputStage">
+						<!-- État vide -->
+						<div class="output-empty" id="outputEmpty">
+							<svg class="icon-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+								<circle cx="8.5" cy="8.5" r="1.5" />
+								<polyline points="21 15 16 10 5 21" />
+							</svg>
+							<p>L'image upscalée apparaîtra ici</p>
+						</div>
+
+						<!-- Animation de chargement -->
+						<div class="output-loading hidden" id="outputLoading" role="status" aria-live="polite">
+							<div class="loader-ring" aria-hidden="true"></div>
+							<p class="loading-title">Traitement en cours…</p>
+							<p class="loading-sub" id="loadingSub">Agrandissement ×2 de l'image</p>
+							<div class="progress-track" aria-hidden="true">
+								<div class="progress-bar" id="progressBar"></div>
+							</div>
+						</div>
+
+						<!-- Aperçu résultat -->
+						<div class="preview-wrapper hidden" id="outputPreviewWrapper">
+							<img id="outputPreview" alt="Aperçu de l'image upscalée" />
+						</div>
+					</div>
+				</div>
+
+				<div class="panel-footer">
+					<a class="btn-secondary hidden" id="downloadBtn" download="upscaled.png"> Télécharger </a>
+				</div>
+			</section>
+		</main>
+
+		<script src="app.js"></script>
+	</body>
+</html>
