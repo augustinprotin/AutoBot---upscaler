@@ -1,3 +1,4 @@
+const backendStatus = document.getElementById("backendStatus");
 const dropzone = document.getElementById("dropzone");
 const fileInput = document.getElementById("fileInput");
 const dropzonePlaceholder = document.getElementById("dropzonePlaceholder");
@@ -20,11 +21,31 @@ const outputPreview = document.getElementById("outputPreview");
 const outputMeta = document.getElementById("outputMeta");
 const downloadBtn = document.getElementById("downloadBtn");
 
+const API_BASE =
+  window.location.protocol === "file:" ? "http://localhost:8000" : "";
+
 let currentFile = null;
 let currentScale = 2;
 let isProcessing = false;
 let currentInputUrl = null;
 let currentOutputUrl = null;
+
+// --- Vérification de la connexion au backend Python ---
+async function checkBackend() {
+  try {
+    const res = await fetch(`${API_BASE}/health`);
+    if (res.ok) {
+      backendStatus.textContent = "Backend connecté";
+      backendStatus.title = "Serveur Python actif";
+      return;
+    }
+  } catch {
+    // serveur non démarré
+  }
+  backendStatus.textContent = "Backend hors ligne";
+  backendStatus.title = "Lancez : uvicorn src.server:app --reload";
+}
+checkBackend();
 
 // --- Sélection de l'échelle ---
 scaleButtons.forEach((btn) => {
@@ -161,7 +182,7 @@ convertBtn.addEventListener("click", async () => {
     downloadBtn.classList.remove("hidden");
   } catch (err) {
     console.error(err);
-    alert("Une erreur est survenue pendant le traitement de l'image.");
+    alert(err.message || "Une erreur est survenue pendant le traitement de l'image.");
     resetOutput();
   } finally {
     setProcessing(false);
@@ -187,55 +208,42 @@ function setProcessing(state) {
 }
 
 /**
- * Fonction d'upscaling.
- * Actuellement en mode simulation côté client (canvas + délai).
- * Pour brancher le backend Python (FastAPI / Flask), remplacez le corps
- * de cette fonction par l'appel fetch commenté ci-dessous.
+ * Appelle le backend Python (FastAPI) sur POST /upscale.
  */
 async function upscaleImage(file, scale, model, onProgress) {
-  /*
-  // --- Exemple d'appel vers le futur backend Python ---
   const formData = new FormData();
   formData.append("image", file);
   formData.append("scale", String(scale));
   formData.append("model", model);
 
   onProgress(35);
-  const response = await fetch("http://localhost:8000/upscale", {
-    method: "POST",
-    body: formData,
-  });
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE}/upscale`, {
+      method: "POST",
+      body: formData,
+    });
+  } catch {
+    throw new Error(
+      "Impossible de joindre le backend Python. Lancez : uvicorn src.server:app --reload"
+    );
+  }
+
+  onProgress(80);
 
   if (!response.ok) {
-    throw new Error(`Erreur serveur : ${response.status}`);
+    let detail = `Erreur serveur (${response.status})`;
+    try {
+      const data = await response.json();
+      if (data.detail) detail = data.detail;
+    } catch {
+      // réponse non JSON
+    }
+    throw new Error(detail);
   }
 
-  onProgress(90);
-  return await response.blob();
-  */
-
-  // --- Simulation locale ---
-  const steps = [25, 50, 75, 92, 100];
-  for (const pct of steps) {
-    await new Promise((r) => setTimeout(r, 380));
-    onProgress(pct);
-  }
-
-  return await resizeOnCanvas(inputPreview, scale);
-}
-
-function resizeOnCanvas(imgEl, scale) {
-  return new Promise((resolve, reject) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = imgEl.naturalWidth * scale;
-    canvas.height = imgEl.naturalHeight * scale;
-    const ctx = canvas.getContext("2d");
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(imgEl, 0, 0, canvas.width, canvas.height);
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob);
-      else reject(new Error("Échec de la génération de l'image."));
-    }, "image/png");
-  });
+  const blob = await response.blob();
+  onProgress(100);
+  return blob;
 }

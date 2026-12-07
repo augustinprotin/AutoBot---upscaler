@@ -2,6 +2,12 @@ import time
 from pathlib import Path
 from PIL import Image
 
+def upscale_image_bicubic(img: Image.Image, scale: int = 4) -> Image.Image:
+    rgb = img.convert("RGB")
+    w, h = rgb.size
+    return rgb.resize((w * scale, h * scale), resample=Image.Resampling.BICUBIC)
+
+
 def run_bicubic(
     lr_dir: str = "data/test_lr",
     out_dir: str = "outputs/predictions/bicubic",
@@ -20,11 +26,8 @@ def run_bicubic(
     times_ms = []
     for img_path in files:
         with Image.open(img_path) as img:
-            rgb = img.convert("RGB")
-            w, h = rgb.size
-
             t0 = time.perf_counter()
-            upscaled = rgb.resize((w * scale, h * scale), resample=Image.Resampling.BICUBIC)
+            upscaled = upscale_image_bicubic(img, scale=scale)
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
             times_ms.append(elapsed_ms)
 
