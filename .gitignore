@@ -3,10 +3,6 @@ third_party/Real-ESRGAN/
 third_party/SwinIR/
 *.pth
 
-# --- Données locales ---
-image_input/
-image_output/
-
 # --- Caches Python & environnement local ---
 __pycache__/
 *.py[cod]
