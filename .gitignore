@@ -1,5 +1,2 @@
 .vscode/
 .env
-image_input/
-image_output/
-__pycache__/
