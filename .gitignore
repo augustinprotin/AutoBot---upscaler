@@ -11,6 +11,8 @@ __pycache__/
 venv/
 env/
 .env
+image_input/
+image_output/
 
 # --- Fichiers éditeur / système ---
 .vscode/

@@ -1,5 +1,6 @@
+import time
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 import numpy as np
 import torch
@@ -12,6 +13,8 @@ DEFAULT_WEIGHTS = ROOT_DIR / "third_party" / "Real-ESRGAN" / "weights" / "RealES
 
 _MODEL_CACHE: Optional[nn.Module] = None
 _DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+ProgressCallback = Callable[[str, int, int, float], None]
 
 
 class ResidualDenseBlock(nn.Module):
@@ -98,14 +101,31 @@ def _get_model(weights_path: Path = DEFAULT_WEIGHTS) -> nn.Module:
 
 
 @torch.no_grad()
-def _infer_tiled(model: nn.Module, tensor: torch.Tensor, scale: int = 4, tile_size: int = 256, tile_pad: int = 16) -> torch.Tensor:
+def _infer_tiled(
+    model: nn.Module,
+    tensor: torch.Tensor,
+    scale: int = 4,
+    tile_size: int = 128,
+    tile_pad: int = 16,
+    progress_cb: Optional[ProgressCallback] = None,
+) -> torch.Tensor:
     _, _, h, w = tensor.shape
-    if h <= tile_size and w <= tile_size:
-        return model(tensor)
+    tiles_x = max(1, (w + tile_size - 1) // tile_size)
+    tiles_y = max(1, (h + tile_size - 1) // tile_size)
+    total_tiles = tiles_x * tiles_y
+
+    t0 = time.perf_counter()
+    if progress_cb:
+        progress_cb("processing", 0, total_tiles, 0.0)
+
+    if total_tiles == 1:
+        out = model(tensor)
+        if progress_cb:
+            progress_cb("processing", 1, 1, time.perf_counter() - t0)
+        return out
 
     output = tensor.new_zeros((1, 3, h * scale, w * scale))
-    tiles_x = (w + tile_size - 1) // tile_size
-    tiles_y = (h + tile_size - 1) // tile_size
+    done_tiles = 0
 
     for y in range(tiles_y):
         for x in range(tiles_x):
@@ -131,18 +151,29 @@ def _infer_tiled(model: nn.Module, tensor: torch.Tensor, scale: int = 4, tile_si
 
             output[:, :, out_y0:out_y1, out_x0:out_x1] = out_tile[:, :, crop_y0:crop_y1, crop_x0:crop_x1]
 
+            done_tiles += 1
+            if progress_cb:
+                progress_cb("processing", done_tiles, total_tiles, time.perf_counter() - t0)
+
     return output
 
 
-def upscale_image_realesrgan(img: Image.Image, scale: int = 4) -> Image.Image:
+def upscale_image_realesrgan(
+    img: Image.Image,
+    scale: int = 4,
+    progress_cb: Optional[ProgressCallback] = None,
+) -> Image.Image:
+    if _MODEL_CACHE is None and progress_cb:
+        progress_cb("loading_model", 0, 0, 0.0)
     model = _get_model()
+
     rgb = img.convert("RGB")
     w, h = rgb.size
 
     arr = np.asarray(rgb, dtype=np.float32) / 255.0
     tensor = torch.from_numpy(arr).permute(2, 0, 1).unsqueeze(0).to(_DEVICE)
 
-    out_tensor = _infer_tiled(model, tensor, scale=4)
+    out_tensor = _infer_tiled(model, tensor, scale=4, progress_cb=progress_cb)
     out_arr = out_tensor.squeeze(0).permute(1, 2, 0).clamp(0.0, 1.0).cpu().numpy()
     result = Image.fromarray((out_arr * 255.0).round().astype(np.uint8))
 

@@ -10,12 +10,16 @@
 		<header class="topbar">
 			<div class="brand">
 				<span class="brand-name">AutoBot Upscaler</span>
-				<span class="brand-sub">Amélioration de résolution d'image</span>
+				<span class="brand-sub" id="brandSub">Amélioration de résolution d'image</span>
 			</div>
-			<span class="status-pill" id="backendStatus" title="Mode simulation actif (backend Python non connecté)"> Mode démo </span>
+			<div class="topbar-actions">
+				<button type="button" class="btn-secondary btn-nav" id="switchPageBtn">Pixéliser une image</button>
+				<span class="status-pill" id="backendStatus" title="Mode simulation actif (backend Python non connecté)"> Mode démo </span>
+			</div>
 		</header>
 
-		<main class="workspace">
+		<!-- PAGE 1 : UPSCALING -->
+		<main class="workspace" id="upscaleView">
 			<!-- PANNEAU GAUCHE : ENTRÉE -->
 			<section class="panel" aria-label="Image source">
 				<div class="panel-header">
@@ -61,12 +65,16 @@
 					</select>
 				</div>
 
-				<div class="control-group" role="group" aria-label="Facteur d'agrandissement">
-					<span class="control-label">Échelle</span>
-					<div class="segmented">
-						<button type="button" class="seg-btn active" data-scale="2">×2</button>
-						<button type="button" class="seg-btn" data-scale="4">×4</button>
-					</div>
+				<div class="control-group">
+					<label class="control-label" for="scaleSelect">Échelle</label>
+					<select id="scaleSelect" class="select-input">
+						<option value="2" selected>×2</option>
+						<option value="4">×4</option>
+						<option value="8">×8</option>
+						<option value="16">×16</option>
+						<option value="32">×32</option>
+						<option value="64">×64</option>
+					</select>
 				</div>
 
 				<button type="button" class="btn-primary" id="convertBtn" disabled>
@@ -105,6 +113,7 @@
 							<div class="progress-track" aria-hidden="true">
 								<div class="progress-bar" id="progressBar"></div>
 							</div>
+							<p class="loading-eta" id="loadingEta">Préparation…</p>
 						</div>
 
 						<!-- Aperçu résultat -->
@@ -119,6 +128,112 @@
 				</div>
 			</section>
 		</main>
+
+		<!-- PAGE 2 : PIXÉLISATION -->
+		<main class="workspace hidden" id="pixeliseView">
+			<!-- PANNEAU GAUCHE : IMAGE À PIXÉLISER -->
+			<section class="panel" aria-label="Image à pixéliser">
+				<div class="panel-header">
+					<h2>Image d'origine</h2>
+					<div class="panel-meta" id="pxInputMeta"></div>
+				</div>
+
+				<div class="panel-body">
+					<div class="dropzone" id="pxDropzone" tabindex="0" role="button" aria-label="Importer une image à pixéliser">
+						<input type="file" id="pxFileInput" accept="image/png, image/jpeg, image/webp" hidden />
+						<div class="dropzone-content" id="pxDropzonePlaceholder">
+							<svg class="icon-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+								<polyline points="17 8 12 3 7 8" />
+								<line x1="12" y1="3" x2="12" y2="15" />
+							</svg>
+							<p class="dropzone-title">Glissez-déposez une image ici</p>
+							<p class="dropzone-hint">ou cliquez pour parcourir vos fichiers</p>
+							<span class="dropzone-formats">PNG, JPG, WebP</span>
+						</div>
+
+						<div class="preview-wrapper hidden" id="pxInputPreviewWrapper">
+							<img id="pxInputPreview" alt="Aperçu de l'image à pixéliser" />
+						</div>
+					</div>
+				</div>
+
+				<div class="panel-footer">
+					<button type="button" class="btn-secondary hidden" id="pxReplaceBtn">Changer d'image</button>
+					<button type="button" class="btn-ghost hidden" id="pxClearBtn">Effacer</button>
+				</div>
+			</section>
+
+			<!-- COLONNE CENTRALE : CONTRÔLES PIXÉLISATION -->
+			<div class="center-controls">
+				<div class="control-group">
+					<label class="control-label" for="pxFactorSelect">Facteur</label>
+					<select id="pxFactorSelect" class="select-input">
+						<option value="2" selected>÷2</option>
+						<option value="4">÷4</option>
+						<option value="8">÷8</option>
+						<option value="16">÷16</option>
+						<option value="32">÷32</option>
+						<option value="64">÷64</option>
+					</select>
+				</div>
+
+				<button type="button" class="btn-primary" id="pxConvertBtn" disabled>
+					<span class="btn-label">Pixéliser</span>
+					<svg class="icon-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<line x1="5" y1="12" x2="19" y2="12" />
+						<polyline points="12 5 19 12 12 19" />
+					</svg>
+				</button>
+			</div>
+
+			<!-- PANNEAU DROIT : IMAGE PIXÉLISÉE -->
+			<section class="panel" aria-label="Image pixélisée">
+				<div class="panel-header">
+					<h2>Image pixélisée</h2>
+					<div class="panel-meta" id="pxOutputMeta"></div>
+				</div>
+
+				<div class="panel-body">
+					<div class="output-stage">
+						<div class="output-empty" id="pxOutputEmpty">
+							<svg class="icon-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+								<circle cx="8.5" cy="8.5" r="1.5" />
+								<polyline points="21 15 16 10 5 21" />
+							</svg>
+							<p>L'image pixélisée apparaîtra ici</p>
+						</div>
+
+						<div class="output-loading hidden" id="pxOutputLoading" role="status" aria-live="polite">
+							<div class="loader-ring" aria-hidden="true"></div>
+							<p class="loading-title">Pixélisation en cours…</p>
+						</div>
+
+						<div class="preview-wrapper hidden" id="pxOutputPreviewWrapper">
+							<img id="pxOutputPreview" class="pixelated-preview" alt="Aperçu de l'image pixélisée" />
+						</div>
+					</div>
+				</div>
+
+				<div class="panel-footer">
+					<button type="button" class="btn-primary btn-compact hidden" id="useForUpscaleBtn">Utiliser pour l'upscaling</button>
+					<a class="btn-secondary hidden" id="pxDownloadBtn" download="pixelised.png">Télécharger</a>
+				</div>
+			</section>
+		</main>
+
+		<!-- Loupe de zoom synchronisée au survol -->
+		<div class="zoom-lens hidden" id="zoomLensInput" aria-hidden="true"></div>
+		<div class="zoom-lens hidden" id="zoomLensOutput" aria-hidden="true"></div>
+		<div class="zoom-compare hidden" id="zoomCompare" aria-hidden="true">
+			<div class="zoom-panel" id="zoomPanelInput">
+				<span class="zoom-badge">Origine · ×5</span>
+			</div>
+			<div class="zoom-panel hidden" id="zoomPanelOutput">
+				<span class="zoom-badge">Résultat · ×5</span>
+			</div>
+		</div>
 
 		<script src="app.js"></script>
 	</body>

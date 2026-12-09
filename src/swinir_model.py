@@ -1,7 +1,8 @@
 import sys
+import time
 import types
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 import numpy as np
 import torch
@@ -15,6 +16,8 @@ DEFAULT_WEIGHTS = SWINIR_DIR / "model_zoo" / "swinir" / "001_classicalSR_DIV2K_s
 _MODEL_CACHE: Optional[nn.Module] = None
 _DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 _WINDOW_SIZE = 8
+
+ProgressCallback = Callable[[str, int, int, float], None]
 
 
 def _ensure_timm_shim() -> None:
@@ -101,7 +104,7 @@ def _get_model(weights_path: Path = DEFAULT_WEIGHTS) -> nn.Module:
 
 
 @torch.no_grad()
-def _infer_padded(model: nn.Module, tensor: torch.Tensor, scale: int = 4) -> torch.Tensor:
+def _infer_single_padded(model: nn.Module, tensor: torch.Tensor, scale: int = 4) -> torch.Tensor:
     _, _, h_old, w_old = tensor.shape
     h_pad = (h_old // _WINDOW_SIZE + 1) * _WINDOW_SIZE - h_old
     w_pad = (w_old // _WINDOW_SIZE + 1) * _WINDOW_SIZE - w_old
@@ -119,15 +122,80 @@ def _infer_padded(model: nn.Module, tensor: torch.Tensor, scale: int = 4) -> tor
     return output[:, :, : h_old * scale, : w_old * scale]
 
 
-def upscale_image_swinir(img: Image.Image, scale: int = 4) -> Image.Image:
+@torch.no_grad()
+def _infer_tiled(
+    model: nn.Module,
+    tensor: torch.Tensor,
+    scale: int = 4,
+    tile_size: int = 128,
+    tile_pad: int = 16,
+    progress_cb: Optional[ProgressCallback] = None,
+) -> torch.Tensor:
+    _, _, h, w = tensor.shape
+    tiles_x = max(1, (w + tile_size - 1) // tile_size)
+    tiles_y = max(1, (h + tile_size - 1) // tile_size)
+    total_tiles = tiles_x * tiles_y
+
+    t0 = time.perf_counter()
+    if progress_cb:
+        progress_cb("processing", 0, total_tiles, 0.0)
+
+    if total_tiles == 1:
+        out = _infer_single_padded(model, tensor, scale=scale)
+        if progress_cb:
+            progress_cb("processing", 1, 1, time.perf_counter() - t0)
+        return out
+
+    output = tensor.new_zeros((1, 3, h * scale, w * scale))
+    done_tiles = 0
+
+    for y in range(tiles_y):
+        for x in range(tiles_x):
+            ofs_x = x * tile_size
+            ofs_y = y * tile_size
+            in_x0 = max(ofs_x - tile_pad, 0)
+            in_x1 = min(ofs_x + tile_size + tile_pad, w)
+            in_y0 = max(ofs_y - tile_pad, 0)
+            in_y1 = min(ofs_y + tile_size + tile_pad, h)
+
+            tile = tensor[:, :, in_y0:in_y1, in_x0:in_x1]
+            out_tile = _infer_single_padded(model, tile, scale=scale)
+
+            out_x0 = ofs_x * scale
+            out_x1 = min(ofs_x + tile_size, w) * scale
+            out_y0 = ofs_y * scale
+            out_y1 = min(ofs_y + tile_size, h) * scale
+
+            crop_x0 = (ofs_x - in_x0) * scale
+            crop_x1 = crop_x0 + (out_x1 - out_x0)
+            crop_y0 = (ofs_y - in_y0) * scale
+            crop_y1 = crop_y0 + (out_y1 - out_y0)
+
+            output[:, :, out_y0:out_y1, out_x0:out_x1] = out_tile[:, :, crop_y0:crop_y1, crop_x0:crop_x1]
+
+            done_tiles += 1
+            if progress_cb:
+                progress_cb("processing", done_tiles, total_tiles, time.perf_counter() - t0)
+
+    return output
+
+
+def upscale_image_swinir(
+    img: Image.Image,
+    scale: int = 4,
+    progress_cb: Optional[ProgressCallback] = None,
+) -> Image.Image:
+    if _MODEL_CACHE is None and progress_cb:
+        progress_cb("loading_model", 0, 0, 0.0)
     model = _get_model()
+
     rgb = img.convert("RGB")
     w, h = rgb.size
 
     arr = np.asarray(rgb, dtype=np.float32) / 255.0
     tensor = torch.from_numpy(arr).permute(2, 0, 1).unsqueeze(0).to(_DEVICE)
 
-    out_tensor = _infer_padded(model, tensor, scale=4)
+    out_tensor = _infer_tiled(model, tensor, scale=4, progress_cb=progress_cb)
     out_arr = out_tensor.squeeze(0).permute(1, 2, 0).clamp(0.0, 1.0).cpu().numpy()
     result = Image.fromarray((out_arr * 255.0).round().astype(np.uint8))
 

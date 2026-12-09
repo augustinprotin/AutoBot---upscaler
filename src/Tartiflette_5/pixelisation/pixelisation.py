@@ -3,13 +3,41 @@ from pathlib import Path
 from PIL import Image
 import numpy as np
 
-def pixelisation(image, numero):
+ALLOWED_FACTORS = (2, 4, 8, 16, 32, 64)
+
+
+def pixelise_image(img: Image.Image, factor: int = 2) -> Image.Image:
     """
-    Effectue un Average Pooling 2x2 sur une image.
+    Effectue un Average Pooling factor x factor sur une image PIL.
+    """
+    if factor not in ALLOWED_FACTORS:
+        raise ValueError(f"Facteur invalide : {factor}. Valeurs autorisées : {ALLOWED_FACTORS}")
+
+    rgb = img.convert("RGB")
+    pixels = np.array(rgb, dtype=np.float32)
+    height, width, _ = pixels.shape
+
+    new_height = height // factor
+    new_width = width // factor
+    if new_height < 1 or new_width < 1:
+        raise ValueError(
+            f"L'image ({width}x{height}) est trop petite pour un facteur ÷{factor}."
+        )
+
+    pixels = pixels[: new_height * factor, : new_width * factor]
+    pooled = pixels.reshape(new_height, factor, new_width, factor, 3).mean(axis=(1, 3))
+
+    return Image.fromarray(np.clip(pooled, 0, 255).astype(np.uint8), mode="RGB")
+
+
+def pixelisation(image, numero, factor: int = 2):
+    """
+    Effectue un Average Pooling factor x factor sur une image.
 
     Paramètres :
         image : chemin vers l'image à traiter (str ou Path)
         numero : numéro attribué à l'image
+        factor : facteur de réduction (2, 4, 8, 16, 32 ou 64)
 
     Sorties :
         image_output/Image_X.png
@@ -23,40 +51,20 @@ def pixelisation(image, numero):
 
     # Ouverture de l'image
     with Image.open(image) as img:
-        img = img.convert("RGB")
-        pixels = np.array(img, dtype=np.float32)
+        original = img.convert("RGB")
+        width, height = original.size
+        pixelated = pixelise_image(original, factor=factor)
 
-    height, width, _ = pixels.shape
-
-    # Dimensions paires nécessaires pour le pooling 2x2
-    new_height = height // 2
-    new_width = width // 2
-
-    # Suppression éventuelle de la dernière ligne/colonne
-    pixels = pixels[:new_height * 2, :new_width * 2]
-
-    # Average Pooling 2x2
-    pooled = pixels.reshape(
-        new_height, 2,
-        new_width, 2,
-        3
-    ).mean(axis=(1, 3))
-
-    # Conversion en image
-    pixelated = Image.fromarray(
-        np.clip(pooled, 0, 255).astype(np.uint8),
-        mode="RGB"
-    )
+    new_width, new_height = pixelated.size
 
     # Sauvegarde de la copie originale
-    original = Image.open(image).convert("RGB")
     original.save(output_dir / f"Image_{numero}.png", format="PNG")
 
     # Sauvegarde de l'image pixelisée
     pixelated.save(output_dir / f"image_{numero}_pxl.png", format="PNG")
 
     print(
-        f"[OK] Image {numero} : "
+        f"[OK] Image {numero} (÷{factor}) : "
         f"{width}x{height} -> "
         f"{new_width}x{new_height}"
     )
