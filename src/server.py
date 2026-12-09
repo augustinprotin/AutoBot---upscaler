@@ -9,6 +9,8 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
 
 from src.bicubic import upscale_image_bicubic
+from src.realesrgan_model import upscale_image_realesrgan
+from src.swinir_model import upscale_image_swinir
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = ROOT_DIR / "frontend"
@@ -25,7 +27,7 @@ app.add_middleware(
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "models": ["bicubic"]}
+    return {"status": "ok", "models": ["bicubic", "realesrgan", "swinir"]}
 
 
 @app.post("/upscale")
@@ -47,10 +49,14 @@ async def upscale(
 
     if model == "bicubic":
         result_img = upscale_image_bicubic(pil_img, scale=scale)
+    elif model == "realesrgan":
+        result_img = upscale_image_realesrgan(pil_img, scale=scale)
+    elif model == "swinir":
+        result_img = upscale_image_swinir(pil_img, scale=scale)
     else:
         raise HTTPException(
             status_code=501,
-            detail=f"Le modèle « {model} » n'est pas encore connecté. Sélectionnez « Bicubic » pour le moment.",
+            detail=f"Le modèle « {model} » n'est pas encore connecté. Utilisez Bicubic, Real-ESRGAN ou SwinIR.",
         )
 
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
