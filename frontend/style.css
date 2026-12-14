@@ -145,6 +145,19 @@ body {
   min-height: 0;
 }
 
+.image-panel-body {
+  flex-direction: column;
+  gap: 10px;
+}
+
+.metrics-summary {
+  flex: 0 0 auto;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .panel-footer {
   padding: 12px 18px;
   border-top: 1px solid var(--border);

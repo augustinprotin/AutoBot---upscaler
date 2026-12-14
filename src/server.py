@@ -17,6 +17,7 @@ from src.bicubic import upscale_image_bicubic
 from src.realesrgan_model import upscale_image_realesrgan
 from src.swinir_model import upscale_image_swinir
 from src.tartiflette5_model import upscale_image_tartiflette5
+from src.Tartiflette_5.metrics import evaluate_prediction
 from src.Tartiflette_5.pixelisation.pixelisation import ALLOWED_FACTORS, pixelise_image
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -162,6 +163,8 @@ async def upscale_start(
             "eta_s": None,
             "error": None,
             "result_bytes": None,
+            "metrics": None,
+            "metrics_error": None,
             "version": 0,
         }
 
@@ -188,12 +191,24 @@ async def upscale_start(
     def worker() -> None:
         try:
             result_img = _run_model(pil_img, scale=scale, model=model, progress_cb=on_progress)
+            metrics = {
+                "source": evaluate_prediction(pil_img),
+                "result": evaluate_prediction(result_img),
+            }
+            metrics_error = None
+            try:
+                metrics["result"] = evaluate_prediction(result_img, pil_img)
+            except (RuntimeError, ValueError) as exc:
+                metrics_error = str(exc)
+
             buf = io.BytesIO()
             result_img.save(buf, format="PNG")
             with _JOBS_LOCK:
                 job = _JOBS.get(job_id)
                 if job is not None:
                     job["result_bytes"] = buf.getvalue()
+                    job["metrics"] = metrics
+                    job["metrics_error"] = metrics_error
                     job["progress"] = 100
                     job["eta_s"] = 0.0
                     job["status"] = "done"
@@ -232,6 +247,8 @@ async def upscale_progress(job_id: str):
                     "elapsed_s": job["elapsed_s"],
                     "eta_s": job["eta_s"],
                     "error": job["error"],
+                    "metrics": job["metrics"],
+                    "metrics_error": job["metrics_error"],
                 }
 
             if version != last_version:

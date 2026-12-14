@@ -13,7 +13,10 @@ try:
 except ImportError:
     _HAS_TM = False
 
-from skimage.metrics import structural_similarity as _sk_ssim
+try:
+    from skimage.metrics import structural_similarity as _sk_ssim
+except ImportError:
+    _sk_ssim = None
 
 ImageLike = Union[Image.Image, np.ndarray, torch.Tensor]
 
@@ -86,6 +89,8 @@ def ssim(pred: torch.Tensor, target: torch.Tensor) -> float:
 
     if _HAS_TM:
         return float(_tm_ssim(pred, target, data_range=1.0).item())
+    if _sk_ssim is None:
+        raise RuntimeError("Le SSIM nécessite torchmetrics ou scikit-image.")
 
     pred_np = pred.cpu().numpy()
     target_np = target.cpu().numpy()

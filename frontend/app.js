@@ -10,6 +10,7 @@ const dropzonePlaceholder = document.getElementById("dropzonePlaceholder");
 const inputPreviewWrapper = document.getElementById("inputPreviewWrapper");
 const inputPreview = document.getElementById("inputPreview");
 const inputMeta = document.getElementById("inputMeta");
+const inputMetrics = document.getElementById("inputMetrics");
 const replaceBtn = document.getElementById("replaceBtn");
 const clearBtn = document.getElementById("clearBtn");
 
@@ -25,6 +26,7 @@ const loadingEta = document.getElementById("loadingEta");
 const outputPreviewWrapper = document.getElementById("outputPreviewWrapper");
 const outputPreview = document.getElementById("outputPreview");
 const outputMeta = document.getElementById("outputMeta");
+const outputMetrics = document.getElementById("outputMetrics");
 const downloadBtn = document.getElementById("downloadBtn");
 
 const zoomLensInput = document.getElementById("zoomLensInput");
@@ -133,6 +135,8 @@ function handleFile(file) {
   if (currentInputUrl) URL.revokeObjectURL(currentInputUrl);
   currentFile = file;
   currentInputUrl = URL.createObjectURL(file);
+  inputMetrics.textContent = "";
+  inputMetrics.classList.add("hidden");
 
   inputPreview.onload = () => {
     inputMeta.textContent = `${inputPreview.naturalWidth} × ${inputPreview.naturalHeight} px`;
@@ -156,6 +160,8 @@ function resetOutput() {
   }
   outputPreview.removeAttribute("src");
   outputMeta.textContent = "";
+  outputMetrics.textContent = "";
+  outputMetrics.classList.add("hidden");
   outputEmpty.classList.remove("hidden");
   outputLoading.classList.add("hidden");
   outputPreviewWrapper.classList.add("hidden");
@@ -172,6 +178,8 @@ function resetAll() {
   currentFile = null;
   inputPreview.removeAttribute("src");
   inputMeta.textContent = "";
+  inputMetrics.textContent = "";
+  inputMetrics.classList.add("hidden");
   dropzonePlaceholder.classList.remove("hidden");
   inputPreviewWrapper.classList.add("hidden");
   dropzone.classList.remove("has-image");
@@ -191,9 +199,10 @@ convertBtn.addEventListener("click", async () => {
   const selectedModelLabel = modelSelect.options[modelSelect.selectedIndex].text;
 
   try {
-    const resultBlob = await upscaleImage(currentFile, currentScale, selectedModel, (update) => {
+    const { blob: resultBlob, metrics, metricsError } = await upscaleImage(currentFile, currentScale, selectedModel, (update) => {
       updateLoadingProgress(update);
     });
+    displayMetrics(metrics, metricsError);
 
     if (currentOutputUrl) URL.revokeObjectURL(currentOutputUrl);
     currentOutputUrl = URL.createObjectURL(resultBlob);
@@ -219,6 +228,30 @@ convertBtn.addEventListener("click", async () => {
   }
 });
 
+function displayMetrics(metrics, metricsError) {
+  const sourceBlockiness = metrics?.source?.blockiness;
+  if (Number.isFinite(sourceBlockiness)) {
+    inputMetrics.textContent = `Blockiness de l’image d’origine : ${sourceBlockiness.toFixed(3)} (proche de 1 = peu de blocs).`;
+    inputMetrics.classList.remove("hidden");
+  }
+
+  const resultMetrics = metrics?.result;
+  if (resultMetrics) {
+    const values = [];
+    if (Number.isFinite(resultMetrics.blockiness)) values.push(`Blockiness : ${resultMetrics.blockiness.toFixed(3)}`);
+    if (Number.isFinite(resultMetrics.psnr)) values.push(`PSNR : ${resultMetrics.psnr.toFixed(2)} dB`);
+    if (Number.isFinite(resultMetrics.ssim)) values.push(`SSIM : ${resultMetrics.ssim.toFixed(4)}`);
+    const comparison = Number.isFinite(resultMetrics.psnr) || Number.isFinite(resultMetrics.ssim)
+      ? " (PSNR/SSIM comparés à l’image d’origine)."
+      : "";
+    const unavailable = metricsError ? ` PSNR/SSIM indisponibles : ${metricsError}` : "";
+    outputMetrics.textContent = `${values.join(" · ")}${comparison}${unavailable}`;
+  } else {
+    outputMetrics.textContent = `Métriques indisponibles : ${metricsError || "le backend n’a pas renvoyé de métriques."}`;
+  }
+  outputMetrics.classList.remove("hidden");
+}
+
 function setProcessing(state) {
   isProcessing = state;
   convertBtn.disabled = state || !currentFile;
@@ -230,6 +263,10 @@ function setProcessing(state) {
   if (state) {
     const modelLabel = modelSelect.options[modelSelect.selectedIndex].text;
     loadingSub.textContent = `Agrandissement ×${currentScale} · ${modelLabel}`;
+    inputMetrics.textContent = "";
+    inputMetrics.classList.add("hidden");
+    outputMetrics.textContent = "";
+    outputMetrics.classList.add("hidden");
     progressBar.style.width = "0%";
     loadingEta.textContent = "Démarrage…";
     outputEmpty.classList.add("hidden");
@@ -311,6 +348,8 @@ async function upscaleImage(file, scale, model, onUpdate) {
 
   const { job_id: jobId } = await startRes.json();
 
+  let metrics = null;
+  let metricsError = null;
   await new Promise((resolve, reject) => {
     const es = new EventSource(`${API_BASE}/upscale/progress/${jobId}`);
 
@@ -319,6 +358,8 @@ async function upscaleImage(file, scale, model, onUpdate) {
       onUpdate(data);
 
       if (data.status === "done") {
+        metrics = data.metrics;
+        metricsError = data.metrics_error;
         es.close();
         resolve();
       } else if (data.status === "error") {
@@ -337,7 +378,11 @@ async function upscaleImage(file, scale, model, onUpdate) {
   if (!resultRes.ok) {
     throw new Error(`Impossible de récupérer le résultat (${resultRes.status}).`);
   }
-  return await resultRes.blob();
+  return {
+    blob: await resultRes.blob(),
+    metrics,
+    metricsError,
+  };
 }
 
 // --- Loupe de zoom synchronisée au survol (Origine + Résultat côte à côte) ---
