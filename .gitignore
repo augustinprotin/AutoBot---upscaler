@@ -1,7 +1,6 @@
 # --- Dépôts externes & poids pré-entraînés (third_party) ---
 third_party/Real-ESRGAN/
 third_party/SwinIR/
-*.pth
 
 # --- Caches Python & environnement local ---
 __pycache__/
