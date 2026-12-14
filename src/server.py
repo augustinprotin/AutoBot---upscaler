@@ -16,12 +16,13 @@ from PIL import Image, UnidentifiedImageError
 from src.bicubic import upscale_image_bicubic
 from src.realesrgan_model import upscale_image_realesrgan
 from src.swinir_model import upscale_image_swinir
+from src.tartiflette5_model import upscale_image_tartiflette5
 from src.Tartiflette_5.pixelisation.pixelisation import ALLOWED_FACTORS, pixelise_image
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = ROOT_DIR / "frontend"
 
-SUPPORTED_MODELS = {"bicubic", "realesrgan", "swinir"}
+SUPPORTED_MODELS = {"bicubic", "realesrgan", "swinir", "tartiflette5"}
 ALLOWED_SCALES = ALLOWED_FACTORS
 
 app = FastAPI(title="AutoBot Upscaler API")
@@ -50,6 +51,8 @@ def _run_model(pil_img: Image.Image, scale: int, model: str, progress_cb=None) -
         return upscale_image_realesrgan(pil_img, scale=scale, progress_cb=progress_cb)
     if model == "swinir":
         return upscale_image_swinir(pil_img, scale=scale, progress_cb=progress_cb)
+    if model == "tartiflette5":
+        return upscale_image_tartiflette5(pil_img, scale=scale, progress_cb=progress_cb)
     raise ValueError(f"Modèle non supporté : {model}")
 
 
