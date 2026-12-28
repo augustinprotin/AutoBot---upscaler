@@ -3,8 +3,9 @@
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<title>AutoBot — Upscaler d'images</title>
-		<link rel="stylesheet" href="style.css" />
+		<title>AutoBot — Upscaler & Benchmark d'images</title>
+		<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2318181b'/><text x='50%25' y='55%25' text-anchor='middle' dominant-baseline='middle' fill='white' font-size='16' font-family='sans-serif' font-weight='700'>A</text></svg>" />
+		<link rel="stylesheet" href="style.css?v=2" />
 	</head>
 	<body>
 		<header class="topbar">
@@ -13,121 +14,149 @@
 				<span class="brand-sub" id="brandSub">Amélioration de résolution d'image</span>
 			</div>
 			<div class="topbar-actions">
-				<button type="button" class="btn-secondary btn-nav" id="switchPageBtn">Pixéliser une image</button>
-				<span class="status-pill" id="backendStatus" title="Mode simulation actif (backend Python non connecté)"> Mode démo </span>
+				<nav class="nav-tabs" aria-label="Navigation">
+					<button type="button" class="nav-tab active" data-page="upscale" id="tabUpscale">Upscaling</button>
+					<button type="button" class="nav-tab" data-page="pixelise" id="tabPixelise">Pixéliser</button>
+					<button type="button" class="nav-tab" data-page="compare" id="tabCompare">Comparaison &amp; Métriques</button>
+				</nav>
+				<span class="status-pill" id="backendStatus" title="Statut du serveur Python">Connexion…</span>
 			</div>
 		</header>
 
 		<!-- PAGE 1 : UPSCALING -->
-		<main class="workspace" id="upscaleView">
-			<!-- PANNEAU GAUCHE : ENTRÉE -->
-			<section class="panel" aria-label="Image source">
-				<div class="panel-header">
-					<h2>Image d'origine</h2>
-					<div class="panel-meta" id="inputMeta"></div>
-				</div>
-
-				<div class="panel-body">
-					<div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Importer une image">
-						<input type="file" id="fileInput" accept="image/png, image/jpeg, image/webp" hidden />
-						<div class="dropzone-content" id="dropzonePlaceholder">
-							<svg class="icon-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-								<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-								<polyline points="17 8 12 3 7 8" />
-								<line x1="12" y1="3" x2="12" y2="15" />
-							</svg>
-							<p class="dropzone-title">Glissez-déposez une image ici</p>
-							<p class="dropzone-hint">ou cliquez pour parcourir vos fichiers</p>
-							<span class="dropzone-formats">PNG, JPG, WebP</span>
-						</div>
-
-						<div class="preview-wrapper hidden" id="inputPreviewWrapper">
-							<img id="inputPreview" alt="Aperçu de l'image d'origine" />
-						</div>
+		<div class="page-container" id="upscaleView">
+			<main class="workspace">
+				<!-- PANNEAU GAUCHE : ENTRÉE -->
+				<section class="panel" aria-label="Image source">
+					<div class="panel-header">
+						<h2>Image d'origine</h2>
+						<div class="panel-meta" id="inputMeta"></div>
 					</div>
-				</div>
 
-				<div class="panel-footer">
-					<button type="button" class="btn-secondary hidden" id="replaceBtn">Changer d'image</button>
-					<button type="button" class="btn-ghost hidden" id="clearBtn">Effacer</button>
-				</div>
-			</section>
-
-			<!-- COLONNE CENTRALE : CONTRÔLES -->
-			<div class="center-controls">
-				<div class="control-group">
-					<label class="control-label" for="modelSelect">Approche</label>
-					<select id="modelSelect" class="select-input">
-						<option value="tartiflette5" selected>Tartiflette 5</option>
-						<option value="realesrgan">Real-ESRGAN</option>
-						<option value="swinir">SwinIR</option>
-						<option value="bicubic">Bicubic</option>
-					</select>
-				</div>
-
-				<div class="control-group">
-					<label class="control-label" for="scaleSelect">Échelle</label>
-					<select id="scaleSelect" class="select-input">
-						<option value="2" selected>×2</option>
-						<option value="4">×4</option>
-						<option value="8">×8</option>
-						<option value="16">×16</option>
-						<option value="32">×32</option>
-						<option value="64">×64</option>
-					</select>
-				</div>
-
-				<button type="button" class="btn-primary" id="convertBtn" disabled>
-					<span class="btn-label">Convertir</span>
-					<svg class="icon-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-						<line x1="5" y1="12" x2="19" y2="12" />
-						<polyline points="12 5 19 12 12 19" />
-					</svg>
-				</button>
-			</div>
-
-			<!-- PANNEAU DROIT : RÉSULTAT -->
-			<section class="panel" aria-label="Image résultat">
-				<div class="panel-header">
-					<h2>Résultat</h2>
-					<div class="panel-meta" id="outputMeta"></div>
-				</div>
-
-				<div class="panel-body">
-					<div class="output-stage" id="outputStage">
-						<!-- État vide -->
-						<div class="output-empty" id="outputEmpty">
-							<svg class="icon-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-								<rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-								<circle cx="8.5" cy="8.5" r="1.5" />
-								<polyline points="21 15 16 10 5 21" />
-							</svg>
-							<p>L'image upscalée apparaîtra ici</p>
-						</div>
-
-						<!-- Animation de chargement -->
-						<div class="output-loading hidden" id="outputLoading" role="status" aria-live="polite">
-							<div class="loader-ring" aria-hidden="true"></div>
-							<p class="loading-title">Traitement en cours…</p>
-							<p class="loading-sub" id="loadingSub">Agrandissement ×2 de l'image</p>
-							<div class="progress-track" aria-hidden="true">
-								<div class="progress-bar" id="progressBar"></div>
+					<div class="panel-body">
+						<div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Importer une image">
+							<input type="file" id="fileInput" accept="image/png, image/jpeg, image/webp" hidden />
+							<div class="dropzone-content" id="dropzonePlaceholder">
+								<svg class="icon-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+									<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+									<polyline points="17 8 12 3 7 8" />
+									<line x1="12" y1="3" x2="12" y2="15" />
+								</svg>
+								<p class="dropzone-title">Glissez-déposez une image ici</p>
+								<p class="dropzone-hint">ou cliquez pour parcourir vos fichiers</p>
+								<span class="dropzone-formats">PNG, JPG, WebP</span>
 							</div>
-							<p class="loading-eta" id="loadingEta">Préparation…</p>
-						</div>
 
-						<!-- Aperçu résultat -->
-						<div class="preview-wrapper hidden" id="outputPreviewWrapper">
-							<img id="outputPreview" alt="Aperçu de l'image upscalée" />
+							<div class="preview-wrapper hidden" id="inputPreviewWrapper">
+								<img id="inputPreview" alt="Aperçu de l'image d'origine" />
+							</div>
 						</div>
 					</div>
+
+					<div class="panel-footer panel-footer-between">
+						<div class="ref-controls">
+							<input type="file" id="refFileInput" accept="image/png, image/jpeg, image/webp" hidden />
+							<button type="button" class="btn-ghost btn-xs hidden" id="addRefBtn" title="Optionnel : image HR de référence pour calculer PSNR / SSIM">+ Référence HR</button>
+							<span class="ref-badge hidden" id="refBadge">
+								<span id="refBadgeText">Référence HR liée</span>
+								<button type="button" class="ref-clear" id="clearRefBtn" title="Retirer la référence">×</button>
+							</span>
+						</div>
+						<div class="footer-actions">
+							<button type="button" class="btn-secondary hidden" id="replaceBtn">Changer d'image</button>
+							<button type="button" class="btn-ghost hidden" id="clearBtn">Effacer</button>
+						</div>
+					</div>
+				</section>
+
+				<!-- COLONNE CENTRALE : CONTRÔLES -->
+				<div class="center-controls">
+					<div class="control-group">
+						<label class="control-label" for="modelSelect">Approche</label>
+						<select id="modelSelect" class="select-input">
+							<option value="tartiflette5" selected>Tartiflette 5</option>
+							<option value="realesrgan">Real-ESRGAN</option>
+							<option value="swinir">SwinIR</option>
+							<option value="bicubic">Bicubic</option>
+						</select>
+					</div>
+
+					<div class="control-group">
+						<label class="control-label" for="scaleSelect">Échelle</label>
+						<select id="scaleSelect" class="select-input">
+							<option value="2" selected>×2</option>
+							<option value="4">×4</option>
+							<option value="8">×8</option>
+							<option value="16">×16</option>
+							<option value="32">×32</option>
+							<option value="64">×64</option>
+						</select>
+					</div>
+
+					<button type="button" class="btn-primary" id="convertBtn" disabled>
+						<span class="btn-label">Convertir</span>
+						<svg class="icon-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<line x1="5" y1="12" x2="19" y2="12" />
+							<polyline points="12 5 19 12 12 19" />
+						</svg>
+					</button>
 				</div>
 
-				<div class="panel-footer">
-					<a class="btn-secondary hidden" id="downloadBtn" download="upscaled.png"> Télécharger </a>
+				<!-- PANNEAU DROIT : RÉSULTAT -->
+				<section class="panel" aria-label="Image résultat">
+					<div class="panel-header">
+						<h2>Résultat</h2>
+						<div class="panel-meta" id="outputMeta"></div>
+					</div>
+
+					<div class="panel-body">
+						<div class="output-stage" id="outputStage">
+							<!-- État vide -->
+							<div class="output-empty" id="outputEmpty">
+								<svg class="icon-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+									<rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+									<circle cx="8.5" cy="8.5" r="1.5" />
+									<polyline points="21 15 16 10 5 21" />
+								</svg>
+								<p>L'image upscalée apparaîtra ici</p>
+							</div>
+
+							<!-- Animation de chargement -->
+							<div class="output-loading hidden" id="outputLoading" role="status" aria-live="polite">
+								<div class="loader-ring" aria-hidden="true"></div>
+								<p class="loading-title">Traitement en cours…</p>
+								<p class="loading-sub" id="loadingSub">Agrandissement ×2 de l'image</p>
+								<div class="progress-track" aria-hidden="true">
+									<div class="progress-bar" id="progressBar"></div>
+								</div>
+								<p class="loading-eta" id="loadingEta">Préparation…</p>
+							</div>
+
+							<!-- Aperçu résultat -->
+							<div class="preview-wrapper hidden" id="outputPreviewWrapper">
+								<img id="outputPreview" alt="Aperçu de l'image upscalée" />
+							</div>
+						</div>
+					</div>
+
+					<div class="panel-footer">
+						<a class="btn-secondary hidden" id="downloadBtn" download="upscaled.png">Télécharger</a>
+					</div>
+				</section>
+			</main>
+
+			<!-- BARRE DE MÉTRIQUES QUANTITATIVES EN DIRECT -->
+			<section class="metrics-strip hidden" id="upscaleMetricsPanel" aria-label="Métriques quantitatives">
+				<div class="metrics-strip-header">
+					<div>
+						<h3>Métriques quantitatives du traitement</h3>
+						<p class="metrics-strip-sub" id="upscaleMetricsSub">Mesures objectives de netteté, pixélisation et rapidité</p>
+					</div>
+					<span class="metrics-ref-tag" id="upscaleMetricsModeTag">Sans référence</span>
 				</div>
+				<div class="kpi-grid" id="upscaleKpiGrid"></div>
 			</section>
-		</main>
+		</div>
 
 		<!-- PAGE 2 : PIXÉLISATION -->
 		<main class="workspace hidden" id="pixeliseView">
@@ -217,11 +246,136 @@
 				</div>
 
 				<div class="panel-footer">
-					<button type="button" class="btn-primary btn-compact hidden" id="useForUpscaleBtn">Utiliser pour l'upscaling</button>
+					<button type="button" class="btn-primary btn-compact hidden" id="useForUpscaleBtn">Utiliser pour l'upscaling (+ Réf. HR)</button>
 					<a class="btn-secondary hidden" id="pxDownloadBtn" download="pixelised.png">Télécharger</a>
 				</div>
 			</section>
 		</main>
+
+		<!-- PAGE 3 : COMPARAISON QUANTITATIVE & BENCHMARK -->
+		<div class="compare-page hidden" id="compareView">
+			<!-- SECTION A : COMPARAISON EN DIRECT -->
+			<section class="card-section">
+				<div class="section-head">
+					<div>
+						<h2>Comparaison quantitative multi-modèles en direct</h2>
+						<p class="section-sub">Dégrade automatiquement une image source (pixélisation ou flou) pour mesurer objectivement PSNR, SSIM, flou (Crete), netteté (Tenengrad), blockiness et temps d'exécution face à la vérité terrain.</p>
+					</div>
+				</div>
+
+				<div class="compare-toolbar">
+					<div class="compare-upload">
+						<input type="file" id="cmpFileInput" accept="image/png, image/jpeg, image/webp" hidden />
+						<button type="button" class="btn-secondary" id="cmpUploadBtn">Choisir une image de test</button>
+						<span class="cmp-file-name" id="cmpFileName">Aucune image sélectionnée</span>
+					</div>
+
+					<div class="compare-controls-row">
+						<div class="control-inline">
+							<label class="control-label" for="cmpModeSelect">Protocole</label>
+							<select id="cmpModeSelect" class="select-input select-wide">
+								<option value="pixelise" selected>Pixélisation (÷N → ×N + Réf. HR)</option>
+								<option value="blur">Flou gaussien + ÷N → ×N (+ Réf. HR)</option>
+								<option value="raw">Image brute (métriques sans référence)</option>
+							</select>
+						</div>
+
+						<div class="control-inline">
+							<label class="control-label" for="cmpScaleSelect">Facteur</label>
+							<select id="cmpScaleSelect" class="select-input select-sm">
+								<option value="2" selected>×2</option>
+								<option value="4">×4</option>
+								<option value="8">×8</option>
+							</select>
+						</div>
+
+						<div class="control-inline hidden" id="cmpSigmaGroup">
+							<label class="control-label" for="cmpSigmaInput">Flou σ (px)</label>
+							<input type="number" id="cmpSigmaInput" class="select-input select-sm" value="1.5" min="0.5" max="5" step="0.5" />
+						</div>
+
+						<div class="control-inline">
+							<span class="control-label">Modèles</span>
+							<div class="model-checks" id="cmpModelChecks">
+								<label class="check-pill"><input type="checkbox" value="bicubic" checked /> Bicubic</label>
+								<label class="check-pill"><input type="checkbox" value="tartiflette5" checked /> Tartiflette 5</label>
+								<label class="check-pill"><input type="checkbox" value="swinir" checked /> SwinIR</label>
+								<label class="check-pill"><input type="checkbox" value="realesrgan" checked /> Real-ESRGAN</label>
+							</div>
+						</div>
+
+						<button type="button" class="btn-primary" id="cmpRunBtn" disabled>Comparer</button>
+					</div>
+				</div>
+
+				<!-- Progression comparaison -->
+				<div class="cmp-progress-box hidden" id="cmpProgressBox">
+					<div class="cmp-progress-top">
+						<span id="cmpProgressLabel">Initialisation…</span>
+						<span id="cmpProgressCount">0/4</span>
+					</div>
+					<div class="progress-track">
+						<div class="progress-bar" id="cmpProgressBar"></div>
+					</div>
+				</div>
+
+				<!-- Tableau quantitatif comparatif -->
+				<div class="table-wrap hidden" id="cmpTableWrap">
+					<table class="metrics-table" id="cmpTable">
+						<thead id="cmpTableHead"></thead>
+						<tbody id="cmpTableBody"></tbody>
+					</table>
+				</div>
+
+				<!-- Galerie visuelle comparée -->
+				<div class="cmp-gallery hidden" id="cmpGallery"></div>
+			</section>
+
+			<!-- SECTION B : RAPPORT DU BENCHMARK COMPLET (outputs/benchmark) -->
+			<section class="card-section" id="benchmarkSection">
+				<div class="section-head">
+					<div>
+						<h2>Rapport &amp; graphiques du benchmark multi-axes</h2>
+						<p class="section-sub" id="benchMeta">Résultats quantitatifs générés par <code>python -m src.benchmark</code> (pixélisation, flou gaussien/mouvement, vitesse vs taille d'image, Pareto &amp; Radar).</p>
+					</div>
+					<button type="button" class="btn-secondary btn-compact" id="refreshBenchBtn">Actualiser</button>
+				</div>
+
+				<div class="bench-empty hidden" id="benchEmpty">
+					<p>Aucun rapport de benchmark généré pour l'instant. Lancez <code>python -m src.benchmark --quick</code> dans le terminal puis cliquez sur « Actualiser ».</p>
+				</div>
+
+				<div class="table-wrap hidden" id="benchSummaryWrap">
+					<table class="metrics-table" id="benchSummaryTable">
+						<thead>
+							<tr>
+								<th>Modèle</th>
+								<th>Architecture</th>
+								<th>Params (M)</th>
+								<th>Poids (Mo)</th>
+								<th>PSNR pix (dB) ↑</th>
+								<th>SSIM pix ↑</th>
+								<th>Blockiness ↓</th>
+								<th>PSNR flou (dB) ↑</th>
+								<th>Flou Crete ↓</th>
+								<th>Ratio netteté (≈1)</th>
+								<th>Temps moy. (ms) ↓</th>
+								<th>Score global /100 ↑</th>
+							</tr>
+						</thead>
+						<tbody id="benchSummaryBody"></tbody>
+					</table>
+				</div>
+
+				<div class="charts-grid hidden" id="benchChartsGrid"></div>
+			</section>
+		</div>
+
+		<!-- Modale plein écran pour les graphiques -->
+		<div class="lightbox hidden" id="chartLightbox" role="dialog" aria-modal="true">
+			<button type="button" class="lightbox-close" id="lightboxClose" aria-label="Fermer">×</button>
+			<img id="lightboxImg" alt="Graphique agrandi" />
+		</div>
 
 		<!-- Loupe de zoom synchronisée au survol -->
 		<div class="zoom-lens hidden" id="zoomLensInput" aria-hidden="true"></div>
@@ -235,6 +389,6 @@
 			</div>
 		</div>
 
-		<script src="app.js"></script>
+		<script src="app.js?v=2"></script>
 	</body>
 </html>

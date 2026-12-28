@@ -1,0 +1,5 @@
+model,label,architecture,native_scale,params_count,params_m,weights_mb,cold_load_ms,device
+bicubic,Bicubic,Interpolation classique,Any,0,0.0,0.0,0.0,CPU
+tartiflette5,Tartiflette 5,CNN Résiduel (SRNet),2,742083,0.742,2.84,24.1,CPU
+swinir,SwinIR,Vision Transformer,4,11900199,11.9,56.85,5329.7,CPU
+realesrgan,Real-ESRGAN,GAN (RRDBNet),4,16697987,16.698,63.94,350.3,CPU
